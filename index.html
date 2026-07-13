@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaShield Pro - Sistema Inteligente SCADA</title>
+    <!-- Tailwind CSS desde CDN con configuración de paleta industrial -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: {
+                            DEFAULT: '#0B132B', // Azul Marino de Tarjetas
+                            dark: '#0A0E1A',    // Fondo profundo de Pantalla
+                            light: '#1C2541'    // Fondos de elementos secundarios
+                        },
+                        techBlue: {
+                            DEFAULT: '#00B4D8', // Azul Eléctrico Tecnológico
+                            hover: '#90E0EF'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Desactivar scroll horizontal indeseado y estilizar barra de scroll */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0A0E1A; }
+        ::-webkit-scrollbar-thumb { background: #1C2541; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00B4D8; }
+    </style>
+</head>
+<body class="bg-navy-dark text-slate-100 font-sans min-h-screen flex flex-col antialiased select-none">
+
+    <!-- CABECERA INDUSTRIAL ESTÁTICA -->
+    <header class="bg-navy border-b border-slate-800 px-4 md:px-6 py-3 flex justify-between items-center shadow-md shrink-0">
+        <div class="flex items-center gap-3">
+            <span class="text-sm tracking-wider font-bold text-white">AQUASHIELD <span class="text-techBlue font-mono text-xs">v3.0</span></span>
+        </div>
+        <div class="flex items-center gap-4 text-[11px] font-mono">
+            <div class="flex items-center gap-1.5 bg-navy-light px-2.5 py-1 rounded border border-slate-700">
+                <span id="led-broker" class="w-2 h-2 bg-rose-500 rounded-full"></span>
+                <span id="txt-broker" class="text-slate-400">MQTT: DESCONECTADO</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- BARRA DE NAVEGACIÓN SUPERIOR (TABS DE RESPONSIVIDAD HÍBRIDA) -->
+    <nav class="bg-navy/80 border-b border-slate-800 grid grid-cols-4 text-center text-xs font-medium sticky top-0 z-50 backdrop-blur-md shrink-0">
+        <button id="nav-inicio" class="py-3.5 border-b-2 border-techBlue text-techBlue tracking-wide uppercase transition-all">Inicio</button>
+        <button id="nav-telemetria" class="py-3.5 border-b-2 border-transparent text-slate-400 tracking-wide uppercase transition-all">Telemetría</button>
+        <button id="nav-control" class="py-3.5 border-b-2 border-transparent text-slate-400 tracking-wide uppercase transition-all">Control</button>
+        <button id="nav-ia" class="py-3.5 border-b-2 border-transparent text-slate-400 tracking-wide uppercase transition-all">Núcleo IA</button>
+    </nav>
+
+    <!-- CONTENEDOR DINÁMICO DE PÁGINAS -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 overflow-y-auto">
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 1: INICIO (ESTADO COMPLETO GLOBAL)  -->
+        <!-- ========================================== -->
+        <section id="page-inicio" class="space-y-6 flex flex-col items-center justify-center py-6">
+            <!-- ESCUDO VECTORIAL CENTRAL INTELIGENTE -->
+            <div id="escudo-contenedor" class="w-48 h-48 md:w-56 md:h-56 rounded-full bg-emerald-950/20 border border-emerald-500/30 flex flex-col items-center justify-center shadow-2xl shadow-emerald-950/50 transition-all duration-500 p-6 text-center animate-pulse">
+                <svg id="escudo-icon" class="w-20 h-20 md:w-24 md:h-24 text-emerald-500 transition-colors duration-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                </svg>
+                <h2 id="escudo-titulo" class="text-sm font-bold tracking-widest text-white uppercase mt-4">SISTEMA PROTEGIDO</h2>
+                <p id="escudo-subtitulo" class="text-[10px] text-emerald-400 font-mono uppercase mt-1 tracking-wider">Flujo Nominal Seguro</p>
+            </div>
+
+            <!-- CUADRO DE RESUMEN EJECUTIVO -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-4xl">
+                <div class="bg-navy p-4 rounded-xl border border-slate-800 text-center shadow">
+                    <span class="text-[10px] font-mono text-slate-500 uppercase block">Bomba Maestro</span>
+                    <span id="resumen-bomba" class="text-sm font-bold text-emerald-400 block mt-1 uppercase">ACTIVADA</span>
+                </div>
+                <div class="bg-navy p-4 rounded-xl border border-slate-800 text-center shadow">
+                    <span class="text-[10px] font-mono text-slate-500 uppercase block">Zonas Monitoreadas</span>
+                    <span class="text-sm font-bold text-white block mt-1">6 / 6 Áreas</span>
+                </div>
+                <div class="bg-navy p-4 rounded-xl border border-slate-800 text-center shadow">
+                    <span class="text-[10px] font-mono text-slate-500 uppercase block">Anomalías Detectadas</span>
+                    <span id="resumen-anomalias" class="text-sm font-bold text-slate-400 block mt-1">0 Incidentes</span>
+                </div>
+                <div class="bg-navy p-4 rounded-xl border border-slate-800 text-center shadow">
+                    <span class="text-[10px] font-mono text-slate-500 uppercase block">Modo de Mitigación</span>
+                    <span id="resumen-modo" class="text-sm font-bold text-techBlue block mt-1 uppercase">AUTOMÁTICO</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 2: TELEMETRÍA (DATOS HIDRO/CLIMA)   -->
+        <!-- ========================================== -->
+        <section id="page-telemetria" class="hidden space-y-6">
+            <!-- BLOQUE 1: MATRIZ HIDRÁULICA (HUMEDAD DE SUELO) -->
+            <div class="space-y-3">
+                <h3 class="text-[10px] font-bold tracking-widest text-techBlue uppercase border-b border-slate-800 pb-1.5">Bloque Hidráulico (Detección de Suelo)</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Sensor 1 -->
+                    <div class="bg-navy p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[10px] font-mono text-slate-500 mb-2">
+                            <span>NODO: S01</span>
+                            <span id="s1-led" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        </div>
+                        <h4 class="text-xs font-bold text-slate-300">Zona 1: Baño Principal</h4>
+                        <div class="flex items-baseline gap-1 my-2">
+                            <span id="s1-valor" class="text-2xl font-light font-mono text-white">0.0</span>
+                            <span class="text-[10px] text-slate-400">% Humedad</span>
+                        </div>
+                        <div class="w-full bg-slate-900 h-1 rounded-full overflow-hidden">
+                            <div id="s1-barra" class="bg-techBlue h-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <!-- Sensor 2 -->
+                    <div class="bg-navy p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[10px] font-mono text-slate-500 mb-2">
+                            <span>NODO: S02</span>
+                            <span id="s2-led" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        </div>
+                        <h4 class="text-xs font-bold text-slate-300">Zona 2: Cocina / Logia</h4>
+                        <div class="flex items-baseline gap-1 my-2">
+                            <span id="s2-valor" class="text-2xl font-light font-mono text-white">0.0</span>
+                            <span class="text-[10px] text-slate-400">% Humedad</span>
+                        </div>
+                        <div class="w-full bg-slate-900 h-1 rounded-full overflow-hidden">
+                            <div id="s2-barra" class="bg-techBlue h-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <!-- Sensor 3 -->
+                    <div class="bg-navy p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+                        <div class="flex justify-between items-center text-[10px] font-mono text-slate-500 mb-2">
+                            <span>NODO: S03</span>
+                            <span id="s3-led" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        </div>
+                        <h4 class="text-xs font-bold text-slate-300">Zona 3: Lavandería</h4>
+                        <div class="flex items-baseline gap-1 my-2">
+                            <span id="s3-valor" class="text-2xl font-light font-mono text-white">0.0</span>
+                            <span class="text-[10px] text-slate-400">% Humedad</span>
+                        </div>
+                        <div class="w-full bg-slate-900 h-1 rounded-full overflow-hidden">
+                            <div id="s3-barra" class="bg-techBlue h-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BLOQUE 2: MATRIZ CLIMÁTICA (ENTORNO AMBIENTAL) -->
+            <div class="space-y-3">
+                <h3 class="text-[10px] font-bold tracking-widest text-purple-400 uppercase border-b border-slate-800 pb-1.5">Bloque Climático (Variables de Entorno)</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Sensor 4 -->
+                    <div class="bg-navy p-4 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center text-[10px] font-mono text-slate-500 mb-2">
+                            <span>NODO: S04 (DHT)</span>
+                            <span id="s4-led" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        </div>
+                        <h4 class="text-xs font-bold text-slate-300 mb-3">Zona 4: Matriz Patio</h4>
+                        <div class="grid grid-cols-2 gap-2 border-t border-slate-800 pt-2 text-center">
+                            <div>
+                                <span class="text-[9px] font-mono text-slate-500 block uppercase">Temperatura</span>
+                                <span id="s4-temp" class="text-lg font-mono text-white font-medium">0.0°C</span>
+                            </div>
+                            <div class="border-l border-slate-800">
+                                <span class="text-[9px] font-mono text-slate-500 block uppercase">Humedad Aire</span>
+                                <span id="s4-hum" class="text-lg font-mono text-purple-300 font-medium">0.0%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Sensor 5 -->
+                    <div class="bg-navy p-4 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center text-[10px] font-mono text-slate-500 mb-2">
+                            <span>NODO: S05 (DHT)</span>
+                            <span id="s5-led" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        </div>
+                        <h4 class="text-xs font-bold text-slate-300 mb-3">Zona 5: Sótano / Válvulas</h4>
+                        <div class="grid grid-cols-2 gap-2 border-t border-slate-800 pt-2 text-center">
+                            <div>
+                                <span class="text-[9px] font-mono text-slate-500 block uppercase">Temperatura</span>
+                                <span id="s5-temp" class="text-lg font-mono text-white font-medium">0.0°C</span>
+                            </div>
+                            <div class="border-l border-slate-800">
+                                <span class="text-[9px] font-mono text-slate-500 block uppercase">Humedad Aire</span>
+                                <span id="s5-hum" class="text-lg font-mono text-purple-300 font-medium">0.0%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Sensor 6 -->
+                    <div class="bg-navy p-4 rounded-xl border border-slate-800">
+                        <div class="flex justify-between items-center text-[10px] font-mono text-slate-500 mb-2">
+                            <span>NODO: S06 (DHT)</span>
+                            <span id="s6-led" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        </div>
+                        <h4 class="text-xs font-bold text-slate-300 mb-3">Zona 6: Calefactor / Termo</h4>
+                        <div class="grid grid-cols-2 gap-2 border-t border-slate-800 pt-2 text-center">
+                            <div>
+                                <span class="text-[9px] font-mono text-slate-500 block uppercase">Temperatura</span>
+                                <span id="s6-temp" class="text-lg font-mono text-white font-medium">0.0°C</span>
+                            </div>
+                            <div class="border-l border-slate-800">
+                                <span class="text-[9px] font-mono text-slate-500 block uppercase">Humedad Aire</span>
+                                <span id="s6-hum" class="text-lg font-mono text-purple-300 font-medium">0.0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 3: CONTROL Y DIAGNÓSTICO HARDWARE   -->
+        <!-- ========================================== -->
+        <section id="page-control" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- CONTROL DE ACTUADOR (BOMBA) -->
+            <div class="lg:col-span-1 bg-navy p-5 rounded-xl border border-slate-800 shadow space-y-5 h-fit">
+                <h3 class="text-xs font-bold uppercase text-white tracking-wider border-b border-slate-800 pb-2">Consola de Operación: Bomba</h3>
+                
+                <div class="space-y-1">
+                    <span id="txt-bomba-estado" class="text-[10px] font-mono text-emerald-400 font-bold uppercase tracking-widest">SITUACIÓN: ACTIVA</span>
+                    <span id="txt-bomba-potencia" class="text-xs text-slate-400 block font-mono">Consumo Eléctrico Estimado: 240W [5.2A]</span>
+                </div>
+
+                <button id="btn-bomba-accion" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-3 px-4 rounded tracking-widest uppercase transition-colors shadow-md">
+                    APAGAR Suministro
+                </button>
+
+                <div class="border-t border-slate-800 pt-4 flex justify-between items-center text-xs">
+                    <div>
+                        <span class="font-semibold block text-slate-300">Corte Automático por IA</span>
+                        <span class="text-[10px] text-slate-500">Apagado de seguridad si hay fuga</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggle-mitigacion" class="sr-only peer" checked>
+                        <div class="w-9 h-5 bg-slate-800 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-techBlue peer-checked:after:bg-white"></div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- MATRIZ DE DOS PARÁMETROS (LECTURA VS ALIMENTACIÓN) -->
+            <div class="lg:col-span-2 bg-navy p-5 rounded-xl border border-slate-800 shadow">
+                <h3 class="text-xs font-bold uppercase text-white tracking-wider border-b border-slate-800 pb-2 mb-4">Matriz de Diagnóstico Eléctrico y Lógico</h3>
+                
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs font-mono">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-slate-500 text-[10px] uppercase">
+                                <th class="pb-2 font-semibold">Componente ID</th>
+                                <th class="pb-2 font-semibold">Ubicación física</th>
+                                <th class="pb-2 font-semibold text-right">Parámetro 1: Lectura</th>
+                                <th class="pb-2 font-semibold text-center">Parámetro 2: Estado Energía</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-diagnostico" class="divide-y divide-slate-800/50 text-slate-300">
+                            <!-- Inyectado dinámicamente o estructurado base -->
+                            <tr id="diag-bomba">
+                                <td class="py-2.5 font-bold text-white">ACT_BOMBA</td>
+                                <td class="py-2.5 text-slate-400">Línea Principal Suministro</td>
+                                <td id="diag-bomba-lec" class="py-2.5 text-right font-bold text-emerald-400">ON</td>
+                                <td class="py-2.5 text-center"><span id="diag-bomba-pwr" class="bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-900/50">220V / ONLINE</span></td>
+                            </tr>
+                            <tr id="diag-s1">
+                                <td class="py-2.5 font-bold text-white">SENS_S01</td>
+                                <td class="py-2.5 text-slate-400">Baño Principal (Suelo)</td>
+                                <td id="diag-s1-lec" class="py-2.5 text-right">0.0%</td>
+                                <td class="py-2.5 text-center"><span id="diag-s1-pwr" class="bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-900/50">5V / ONLINE</span></td>
+                            </tr>
+                            <tr id="diag-s2">
+                                <td class="py-2.5 font-bold text-white">SENS_S02</td>
+                                <td class="py-2.5 text-slate-400">Cocina / Logia (Suelo)</td>
+                                <td id="diag-s2-lec" class="py-2.5 text-right">0.0%</td>
+                                <td class="py-2.5 text-center"><span id="diag-s2-pwr" class="bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-900/50">5V / ONLINE</span></td>
+                            </tr>
+                            <tr id="diag-s3">
+                                <td class="py-2.5 font-bold text-white">SENS_S03</td>
+                                <td class="py-2.5 text-slate-400">Lavandería (Suelo)</td>
+                                <td id="diag-s3-lec" class="py-2.5 text-right">0.0%</td>
+                                <td class="py-2.5 text-center"><span id="diag-s3-pwr" class="bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-900/50">5V / ONLINE</span></td>
+                            </tr>
+                            <tr id="diag-s4">
+                                <td class="py-2.5 font-bold text-white">SENS_S04</td>
+                                <td class="py-2.5 text-slate-400">Matriz Patio (Ambiente)</td>
+                                <td id="diag-s4-lec" class="py-2.5 text-right">0.0°C | 0.0%</td>
+                                <td class="py-2.5 text-center"><span id="diag-s4-pwr" class="bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-900/50">5V / ONLINE</span></td>
+                            </tr>
+                            <tr id="diag-s5">
+                                <td class="py-2.5 font-bold text-white">SENS_S05</td>
+                                <td class="py-2.5 text-slate-400">Sótano Válvulas (Ambiente)</td>
+                                <td id="diag-s5-lec" class="py-2.5 text-right">0.0°C | 0.0%</td>
+                                <td class="py-2.5 text-center"><span id="diag-s5-pwr" class="bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-900/50">5V / ONLINE</span></td>
+                            </tr>
+                            <tr id="diag-s6">
+                                <td class="py-2.5 font-bold text-white">SENS_S06</td>
+                                <td class="py-2.5 text-slate-400">Calefactor Termo (Ambiente)</td>
+                                <td id="diag-s6-lec" class="py-2.5 text-right">0.0°C | 0.0%</td>
+                                <td class="py-2.5 text-center"><span id="diag-s6-pwr" class="bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-900/50">5V / ONLINE</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 4: NÚCLEO IA E HISTORIAL COMBINADO -->
+        <!-- ========================================== -->
+        <section id="page-ia" class="hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- DIAGNÓSTICO EN TIEMPO REAL IA -->
+            <div class="lg:col-span-1 bg-navy p-5 rounded-xl border border-slate-800 shadow space-y-4 h-fit">
+                <h3 class="text-xs font-bold uppercase text-white tracking-wider border-b border-slate-800 pb-2">Diagnóstico de Algoritmo IA</h3>
+                
+                <div>
+                    <span class="text-[10px] font-mono text-slate-500 uppercase block">Gradiente Colectivo Máximo</span>
+                    <span id="ia-gradiente" class="text-xl font-mono text-white font-light mt-0.5 block">0.0 % / s</span>
+                </div>
+                
+                <div>
+                    <span class="text-[10px] font-mono text-slate-500 uppercase block">Nivel de Riesgo Evaluado</span>
+                    <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden mt-1.5">
+                        <div id="ia-barra-riesgo" class="bg-emerald-500 h-full transition-all duration-300" style="width: 5%"></div>
+                    </div>
+                </div>
+                
+                <div class="text-[10px] text-slate-400 font-mono bg-navy-light p-2.5 rounded border border-slate-800">
+                    <span class="text-techBlue font-bold">INFO ARC:</span> Modelo de regresión lineal para cálculo de pendientes instantáneas de humedad de suelo y variabilidad entálpica ambiental activo.
+                </div>
+            </div>
+
+            <!-- LIBRO DE ACTAS / HISTORIAL CRONOLÓGICO -->
+            <div class="lg:col-span-2 bg-navy p-5 rounded-xl border border-slate-800 shadow flex flex-col h-[400px]">
+                <h3 class="text-xs font-bold uppercase text-white tracking-wider border-b border-slate-800 pb-2 mb-3 shrink-0">Libro de Actas de Fugas e Incidentes</h3>
+                
+                <div id="historial-logs" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs scrollbar-thin">
+                    <!-- Estado Inicial -->
+                    <div class="text-slate-500 font-mono text-center py-12">
+                        <p>No existen incidentes en cola histórica.</p>
+                        <p class="text-[10px] text-slate-600 mt-1">Monitoreo de telemetría nominal pasivo.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- INTEGRACIÓN DE LIBRERÍAS Y SCRIPT LOGICO MAESTRO -->
+    <script src="mqtt.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
